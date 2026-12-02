@@ -1,0 +1,268 @@
+openapi: 3.0.3
+info:
+  title: API Fitinity Community
+  description: API REST para comunidade fitness com autenticação JWT, upload de imagens, publicações, curtidas e comentários.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Servidor local
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  /api/auth/register:
+    post:
+      tags: [Autenticação]
+      summary: Cadastrar novo usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: "Ana Silva" }
+                email: { type: string, example: "ana@fitinity.com" }
+                password: { type: string, example: "Senha@123" }
+      responses:
+        '201': { description: Usuário cadastrado com sucesso }
+        '400': { description: Campos obrigatórios ausentes }
+        '409': { description: E-mail já cadastrado }
+
+  /api/auth/login:
+    post:
+      tags: [Autenticação]
+      summary: Realizar login e obter token JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: "ana@fitinity.com" }
+                password: { type: string, example: "Senha@123" }
+      responses:
+        '200': { description: Login realizado com sucesso }
+        '401': { description: Credenciais inválidas }
+
+  /api/users/me:
+    get:
+      tags: [Perfil]
+      summary: Consultar perfil autenticado
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Dados do usuário autenticado }
+        '401': { description: Token ausente ou inválido }
+    patch:
+      tags: [Perfil]
+      summary: Atualizar dados do perfil
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, example: "Ana Paula Silva" }
+                email: { type: string, example: "anapaula@fitinity.com" }
+      responses:
+        '200': { description: Perfil atualizado }
+        '409': { description: E-mail já em uso }
+
+  /api/users/me/avatar:
+    post:
+      tags: [Perfil]
+      summary: Enviar ou substituir foto de perfil (JPEG, PNG ou WEBP até 2MB)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+      responses:
+        '200': { description: Foto atualizada }
+        '400': { description: Arquivo ausente, inválido ou acima de 2MB }
+    delete:
+      tags: [Perfil]
+      summary: Excluir foto de perfil
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Foto removida }
+        '404': { description: Usuário não possui foto de perfil }
+
+  /api/posts:
+    get:
+      tags: [Publicações]
+      summary: Listar todas as publicações
+      responses:
+        '200': { description: Lista de publicações }
+    post:
+      tags: [Publicações]
+      summary: Criar publicação (texto e imagem opcional)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, example: "Treino de pernas concluído!" }
+                image: { type: string, format: binary }
+      responses:
+        '201': { description: Publicação criada }
+        '400': { description: Conteúdo obrigatório ou imagem inválida }
+
+  /api/posts/{id}:
+    get:
+      tags: [Publicações]
+      summary: Consultar uma publicação específica
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Detalhes da publicação }
+        '404': { description: Publicação não encontrada }
+    patch:
+      tags: [Publicações]
+      summary: Editar publicação própria
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                content: { type: string }
+                image: { type: string, format: binary }
+      responses:
+        '200': { description: Publicação atualizada }
+        '403': { description: Sem permissão para editar publicação de outro usuário }
+        '404': { description: Publicação não encontrada }
+    delete:
+      tags: [Publicações]
+      summary: Excluir publicação própria
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '204': { description: Publicação excluída }
+        '403': { description: Sem permissão para excluir publicação de outro usuário }
+        '404': { description: Publicação não encontrada }
+
+  /api/posts/{id}/likes:
+    post:
+      tags: [Interações]
+      summary: Curtir publicação
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '201': { description: Publicação curtida }
+        '409': { description: Usuário já curtiu esta publicação }
+    delete:
+      tags: [Interações]
+      summary: Remover curtida da publicação
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Curtida removida }
+        '404': { description: Curtida não encontrada }
+
+  /api/posts/{id}/comments:
+    get:
+      tags: [Interações]
+      summary: Listar comentários de uma publicação
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Lista de comentários }
+    post:
+      tags: [Interações]
+      summary: Adicionar comentário à publicação
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, example: "Parabéns pelo foco!" }
+      responses:
+        '201': { description: Comentário criado }
+
+  /api/comments/{id}:
+    patch:
+      tags: [Interações]
+      summary: Editar comentário próprio
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, example: "Comentário editado!" }
+      responses:
+        '200': { description: Comentário atualizado }
+        '403': { description: Sem permissão para editar comentário de outro usuário }
+    delete:
+      tags: [Interações]
+      summary: Excluir comentário próprio
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '204': { description: Comentário excluído }
+        '403': { description: Sem permissão para excluir comentário de outro usuário }
